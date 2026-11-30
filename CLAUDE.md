@@ -5,15 +5,14 @@ A Windows desktop calculator (C#, WPF, .NET 10) where every calculation is a lin
 ## Commands
 
 ```powershell
-dotnet build C:\3-Apps\threadline\LiveSums.csproj
-dotnet test C:\3-Apps\threadline\tests\LiveSums.Tests
-dotnet publish C:\3-Apps\threadline\LiveSums.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o C:\3-Apps\threadline\publish
+dotnet build C:\3-Apps\live-sums\LiveSums.csproj
+dotnet test C:\3-Apps\live-sums\tests\LiveSums.Tests
+dotnet publish C:\3-Apps\live-sums\LiveSums.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o C:\3-Apps\live-sums\publish
 ```
 
 - `nuget.config` (here and in the test project) uses only nuget.org. The machine-wide config has private Azure DevOps feeds that need a login.
 - Set `LIVESUMS_DATA_DIR` to run the app against a throwaway save folder. The real sheet is `%AppData%\LiveSums\sheet.json`. Never delete or overwrite it while testing.
 - On launch, `SheetStore.MigrateLegacy()` copies `%AppData%\Threadline\sheet.json` (the save file from before the rename) into the new folder once. It never overwrites an existing Live Sums sheet and never deletes the old file. It's off when `LIVESUMS_DATA_DIR` is set.
-- The project folder is still named `threadline`. It wasn't renamed because Claude Code sessions run inside it.
 - `web/` holds the original browser prototype. It isn't part of the app and still uses the old name.
 - Don't drive the real app with synthetic mouse or keyboard input (SendKeys, mouse_event). If the window isn't in front, the input goes to whatever window is. Use the off-screen window tests in `tests/` instead.
 - Edit source files with UTF-8-safe tools. The code uses `×`, `÷`, `−` and `·`, and Windows PowerShell 5.1's `Get-Content`/`Set-Content` corrupt them.
