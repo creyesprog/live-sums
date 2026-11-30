@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>LiveSums</RootNamespace>
+    <AssemblyName>LiveSums</AssemblyName>
+    <!-- App.xaml lives in the App layer folder (Feature-Sliced Design), not the project root. -->
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <!-- The web prototype, the test project and publish output live in subfolders but aren't part of the app. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);web\**;tests\**;publish\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ApplicationDefinition Include="App\App.xaml" />
+    <Page Remove="App\App.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LiveSums.Tests" />
+  </ItemGroup>
+
+</Project>

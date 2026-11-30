@@ -1,0 +1,73 @@
+<Window x:Class="LiveSums.Pages.Calculator.Ui.CalculatorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Live Sums" Width="1120" Height="780" MinWidth="640" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Paper}" Foreground="{DynamicResource Ink}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <!-- Page layout: header, example banner and the paper on the left; readout and keypad on the right.
+         The paper, readout, keypad and toast are widgets placed into the hosts from code. -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="340"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Canvas Width="22" Height="22" Margin="0,0,8,0">
+                        <Path Data="M5,8 C5,14 17,8 17,14" Stroke="{DynamicResource Thread}" StrokeThickness="1.8"/>
+                        <Ellipse Width="6" Height="6" Canvas.Left="2" Canvas.Top="2" Fill="{DynamicResource Thread}"/>
+                        <Ellipse Width="6" Height="6" Canvas.Left="14" Canvas.Top="14" Fill="{DynamicResource Sel}"/>
+                    </Canvas>
+                    <TextBlock Text="Live Sums" FontFamily="Segoe UI Variable Display, Segoe UI" FontWeight="Bold" FontSize="20"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="UndoBtn" Content="Undo" Style="{StaticResource Chrome}" Margin="0,0,8,0" Click="Undo_Click" ToolTip="Ctrl+Z"/>
+                    <Button x:Name="ClearBtn" Content="Clear sheet" Style="{StaticResource Chrome}" Click="Clear_Click" MinWidth="96"/>
+                </StackPanel>
+                <TextBlock Margin="18,0" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" TextTrimming="CharacterEllipsis"
+                           Text="Click a result to reuse it. Click any number to change it, and every line built on it follows."/>
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="Banner" Grid.Row="1" Background="{DynamicResource ThreadSoft}" Padding="16,8">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="StartBlankBtn" Content="Start blank" Style="{StaticResource Chrome}" Margin="0,0,8,0" Click="StartBlank_Click"/>
+                    <Button x:Name="KeepExampleBtn" Content="Keep it" Style="{StaticResource Chrome}" Click="KeepExample_Click"/>
+                </StackPanel>
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap">
+                    <Run FontWeight="SemiBold">Example sheet:</Run> a salary breakdown. Click <Run FontWeight="SemiBold">48</Run>, type a new hourly rate, and watch every line below it update.
+                </TextBlock>
+            </DockPanel>
+        </Border>
+
+        <Grid x:Name="PaperHost" Grid.Row="2" ClipToBounds="True"/>
+
+        <Border Grid.Column="1" Grid.RowSpan="3" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0" Padding="16">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="KEYBOARD" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource InkSoft}" Margin="0,0,0,6"/>
+                    <TextBlock Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" LineHeight="20">
+                        Digits and <Run FontFamily="Cascadia Mono, Consolas">+ - * / ^ % ( )</Run><LineBreak/>
+                        Enter finishes a line · Esc deselects<LineBreak/>
+                        Backspace deletes · Ctrl+Z undoes<LineBreak/>
+                        Drag the dots beside a line to move it<LineBreak/>
+                        Drop a line onto another to put it in that formula
+                    </TextBlock>
+                </StackPanel>
+                <ContentControl x:Name="KeypadHost" DockPanel.Dock="Bottom" Height="400" Focusable="False"/>
+                <ContentControl x:Name="ReadoutHost" DockPanel.Dock="Bottom" Focusable="False"/>
+                <Border/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

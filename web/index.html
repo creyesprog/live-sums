@@ -1,0 +1,635 @@
+<title>Threadline Calculator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one-screen app. Graph-paper canvas of linked lines on top, keypad docked below (beside it on wide screens). */
+:root{
+  --paper:#eef1f6; --grid:#dfe5ef; --ink:#1b2a4e; --ink-soft:#5d6a88; --thread:#d2702a; --thread-soft:rgba(210,112,42,.14);
+  --panel:#ffffff; --key:#f2f4f8; --key-op:#e1e7f2; --key-eq:#1b2a4e; --key-eq-fg:#ffffff; --line:#cfd6e4; --sel:#2f5bd3; --sel-soft:rgba(47,91,211,.10); --danger:#c2412d;
+  --f-num:"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --f-ui:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-disp:"Bricolage Grotesque", "Inter", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#11161f; --grid:#1a2130; --ink:#e3e8f4; --ink-soft:#8e99b4; --thread:#f09a4c; --thread-soft:rgba(240,154,76,.16);
+  --panel:#171d29; --key:#202838; --key-op:#2a3447; --key-eq:#f09a4c; --key-eq-fg:#11161f; --line:#2a3344; --sel:#86a6ff; --sel-soft:rgba(134,166,255,.12); --danger:#ff7c66; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --paper:#11161f; --grid:#1a2130; --ink:#e3e8f4; --ink-soft:#8e99b4; --thread:#f09a4c; --thread-soft:rgba(240,154,76,.16);
+  --panel:#171d29; --key:#202838; --key-op:#2a3447; --key-eq:#f09a4c; --key-eq-fg:#11161f; --line:#2a3344; --sel:#86a6ff; --sel-soft:rgba(134,166,255,.12); --danger:#ff7c66; color-scheme:dark }
+
+html,body{height:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-ui);overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+
+.app{height:100%;display:grid;grid-template:"head" auto "banner" auto "canvas" 1fr "pad" auto / minmax(0,1fr)}
+@media (min-width:860px){.app{grid-template:"head pad" auto "banner pad" auto "canvas pad" 1fr / minmax(0,1fr) 360px}}
+
+header{grid-area:head;display:flex;align-items:center;gap:12px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{font-family:var(--f-disp);font-weight:700;font-size:20px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.brand svg{flex:none}
+.hint{color:var(--ink-soft);font-size:13px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spacer{flex:1}
+@media (min-width:640px){.spacer{display:none}}
+@media (max-width:639px){.hint{display:none}}
+.hbtn{font-size:13px;font-weight:500;padding:7px 12px;border-radius:8px;border:1px solid var(--line);color:var(--ink)}
+.hbtn:disabled{opacity:.4;cursor:default}
+.hbtn.confirm{border-color:var(--danger);color:var(--danger)}
+
+.banner{grid-area:banner;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:var(--thread-soft);font-size:13px;line-height:1.4}
+.banner p{margin:0;flex:1;min-width:200px}
+.banner strong{font-weight:600}
+.banner .hbtn{background:var(--panel)}
+
+.canvas{grid-area:canvas;overflow:auto;position:relative;overscroll-behavior:contain}
+.board{position:relative;min-width:100%;min-height:100%;
+  background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px}
+svg.links{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+svg.links path{fill:none;stroke:var(--thread);stroke-width:1.6;opacity:.55}
+svg.links path.hot{opacity:1;stroke-width:2.2}
+svg.links circle{fill:var(--thread)}
+
+.card{position:absolute;display:flex;align-items:flex-start;gap:2px;padding:6px 10px 6px 2px;border-radius:10px;border:1.5px solid transparent;max-width:min(560px,calc(100vw - 40px))}
+.card.current{border-color:var(--sel);background:var(--panel);box-shadow:0 6px 20px -12px rgba(20,30,60,.45);z-index:2}
+.grip{flex:none;width:18px;height:30px;margin-top:4px;display:grid;place-items:center;color:var(--ink-soft);touch-action:none;cursor:grab;visibility:hidden}
+.card.current .grip{visibility:visible}
+@media (hover:hover){.card:hover .grip{visibility:visible}}
+.cbody{display:flex;flex-direction:column;gap:3px;min-width:0}
+.label{font-size:11.5px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-soft);padding-left:2px}
+.label-in{font:500 11.5px var(--f-ui);letter-spacing:.04em;text-transform:uppercase;color:var(--ink);background:transparent;border:0;border-bottom:1px dashed var(--line);padding:1px 2px;width:220px;max-width:100%}
+.label-in::placeholder{color:var(--ink-soft);opacity:.7}
+.expr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px;font-family:var(--f-num);font-size:21px;line-height:1.35;font-variant-numeric:tabular-nums}
+.tok-num{padding:0 3px;border-radius:5px;font-weight:500}
+.tok-num:hover{background:var(--sel-soft)}
+.tok-num.editing{background:var(--sel);color:var(--panel)}
+.tok-op{color:var(--ink-soft);padding:0 1px}
+.tok-ref{font-size:18px;padding:0 9px;border-radius:999px;border:1.5px solid var(--thread);background:var(--thread-soft);font-weight:500}
+.eq{color:var(--ink-soft)}
+.result{font-weight:600;padding:0 3px;border-bottom:2px solid var(--thread);border-radius:3px 3px 0 0}
+.result.err,.tok-ref.err{color:var(--danger)}
+.card.pickable .result,.card.pickable .result-single{background:var(--thread-soft)}
+.caret{width:2px;height:1.05em;background:var(--sel);animation:blink 1s steps(2,start) infinite}
+@keyframes blink{to{visibility:hidden}}
+.tools{display:flex;gap:6px;margin-top:2px}
+.tools button{font-size:12px;font-weight:500;color:var(--ink-soft);padding:3px 8px;border-radius:6px;border:1px solid var(--line)}
+.tools button.del{color:var(--danger)}
+.ghost{position:absolute;display:flex;align-items:center;gap:6px;color:var(--sel);font-size:12px;pointer-events:none}
+.ghost .caret{height:24px}
+.empty{position:absolute;left:24px;top:24px;right:24px;max-width:420px;color:var(--ink-soft);font-size:14px;line-height:1.55}
+.empty b{color:var(--ink);font-weight:600}
+
+.pad{grid-area:pad;display:flex;flex-direction:column;gap:8px;background:var(--panel);border-top:1px solid var(--line);padding-block:8px 10px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+@media (min-width:860px){.pad{border-top:0;border-left:1px solid var(--line);justify-content:flex-end;padding:16px}}
+.readout{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:34px;padding:0 4px}
+.readout .what{font-size:12px;color:var(--ink-soft);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.readout .big{font-family:var(--f-num);font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media (min-width:860px){.readout{flex-direction:column;align-items:flex-end;gap:4px;margin-bottom:8px}.readout .big{font-size:40px}}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.key{height:48px;border-radius:12px;background:var(--key);font:500 21px var(--f-num);display:grid;place-items:center;user-select:none;-webkit-user-select:none;transition:transform .06s,filter .06s}
+.key.op{background:var(--key-op);font-size:23px}
+.key.fn{font:500 15px var(--f-ui);color:var(--ink-soft)}
+.key.eq{background:var(--key-eq);color:var(--key-eq-fg);font-size:24px}
+.key.zero{grid-column:span 2}
+.key:active,.key.flash{transform:scale(.96);filter:brightness(.93)}
+@media (max-height:700px){.key{height:42px}}
+@media (min-width:860px){.key{height:62px}}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(330px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--paper);font-size:13px;padding:9px 14px;border-radius:10px;display:flex;gap:12px;align-items:center;z-index:20;max-width:calc(100vw - 32px)}
+.toast button{color:var(--thread);font-weight:600}
+@media (min-width:860px){.toast{bottom:24px;left:calc((100% - 360px)/2)}}
+@media (prefers-reduced-motion:reduce){.caret{animation:none}.key{transition:none}}
+</style>
+
+<div class="app">
+  <header>
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="5" cy="5" r="3" fill="var(--thread)"/><circle cx="17" cy="17" r="3" fill="var(--sel)"/><path d="M5 8 C5 14, 17 8, 17 14" fill="none" stroke="var(--thread)" stroke-width="1.8"/></svg>
+      Threadline
+    </div>
+    <div class="hint">Tap a result to reuse it. Tap any number to change it, and every line built on it follows.</div>
+    <div class="spacer"></div>
+    <button class="hbtn" id="undo" type="button">Undo</button>
+    <button class="hbtn" id="clearAll" type="button">Clear sheet</button>
+  </header>
+
+  <div class="banner" id="banner" hidden>
+    <p><strong>Example sheet:</strong> a salary breakdown. Tap <strong>48</strong>, type a new hourly rate, and watch every line below it update.</p>
+    <button class="hbtn" id="startBlank" type="button">Start blank</button>
+    <button class="hbtn" id="keepExample" type="button">Keep it</button>
+  </div>
+
+  <div class="canvas" id="canvas">
+    <div class="board" id="board"><svg class="links" id="links"></svg></div>
+  </div>
+
+  <div class="pad">
+    <div class="readout" aria-live="polite"><span class="what" id="what"></span><span class="big" id="big"></span></div>
+    <div class="keys" id="keys">
+      <button class="key fn" data-key="clear" type="button">AC</button>
+      <button class="key fn" data-key="(" type="button">(</button>
+      <button class="key fn" data-key=")" type="button">)</button>
+      <button class="key fn" data-key="back" type="button" aria-label="Backspace">⌫</button>
+      <button class="key fn" data-key="^" type="button" aria-label="Power">xʸ</button>
+      <button class="key fn" data-key="%" type="button">%</button>
+      <button class="key fn" data-key="neg" type="button" aria-label="Change sign">±</button>
+      <button class="key op" data-key="÷" type="button" aria-label="Divide">÷</button>
+      <button class="key" data-key="7" type="button">7</button>
+      <button class="key" data-key="8" type="button">8</button>
+      <button class="key" data-key="9" type="button">9</button>
+      <button class="key op" data-key="×" type="button" aria-label="Multiply">×</button>
+      <button class="key" data-key="4" type="button">4</button>
+      <button class="key" data-key="5" type="button">5</button>
+      <button class="key" data-key="6" type="button">6</button>
+      <button class="key op" data-key="−" type="button" aria-label="Subtract">−</button>
+      <button class="key" data-key="1" type="button">1</button>
+      <button class="key" data-key="2" type="button">2</button>
+      <button class="key" data-key="3" type="button">3</button>
+      <button class="key op" data-key="+" type="button" aria-label="Add">+</button>
+      <button class="key zero" data-key="0" type="button">0</button>
+      <button class="key" data-key="." type="button" aria-label="Decimal point">.</button>
+      <button class="key eq" data-key="eq" type="button" aria-label="Equals, finish line">=</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+const KEY = 'threadline.sheet.v1';
+const OPS = ['+','−','×','÷','^'];
+const board = document.getElementById('board');
+const canvas = document.getElementById('canvas');
+const linksSvg = document.getElementById('links');
+
+/* ---------- state ---------- */
+function exampleState(){
+  const n = v => ({t:'num', v}), op = v => ({t:'op', v}), ref = id => ({t:'ref', id});
+  return { example:true, nextId:7, cards:[
+    {id:1, x:24,  y:24,  label:'Hourly rate',            tokens:[n('48')]},
+    {id:2, x:192, y:24,  label:'Hours per week',         tokens:[n('37.5')]},
+    {id:3, x:24,  y:128, label:'Weekly pay',             tokens:[ref(1), op('×'), ref(2)]},
+    {id:4, x:24,  y:232, label:'Yearly, 48 working weeks', tokens:[ref(3), op('×'), n('48')]},
+    {id:5, x:24,  y:336, label:'Income tax at 22%',      tokens:[ref(4), op('×'), n('22'), {t:'pct'}]},
+    {id:6, x:24,  y:440, label:'Take-home per month',    tokens:[{t:'lp'}, ref(4), op('−'), ref(5), {t:'rp'}, op('÷'), n('12')]},
+  ]};
+}
+function load(){ try{ const s = localStorage.getItem(KEY); if(s){ const o = JSON.parse(s); if(o && Array.isArray(o.cards)) return o; } }catch(e){} return null; }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+let state = load() || exampleState();
+const ui = { current:null, edit:null, insertAt:null, last:null };
+const undoStack = [];
+function snap(){ undoStack.push(JSON.stringify(state)); if(undoStack.length > 150) undoStack.shift(); }
+function doUndo(){
+  if(!undoStack.length) return;
+  state = JSON.parse(undoStack.pop());
+  ui.current = null; ui.edit = null; ui.insertAt = null;
+  render();
+}
+const card = id => state.cards.find(c => c.id === id);
+const lastTok = c => c.tokens[c.tokens.length-1];
+const isValueEnd = k => !!k && (k.t==='num' || k.t==='ref' || k.t==='rp' || k.t==='pct');
+
+/* ---------- evaluation ---------- */
+function evalTokens(src, ref){
+  const t = src.slice();
+  while(t.length && (t[t.length-1].t==='op' || t[t.length-1].t==='lp')) t.pop();
+  if(!t.length) return null;
+  let i = 0;
+  const isOp = o => t[i] && t[i].t==='op' && t[i].v===o;
+  function expr(){
+    let [v] = term();
+    while(isOp('+') || isOp('−')){
+      const o = t[i++].v; const [r, pct] = term();
+      if(pct) v = o==='+' ? v*(1+r) : v*(1-r);      // 200 + 10% = 220
+      else v = o==='+' ? v+r : v-r;
+    }
+    return v;
+  }
+  function term(){
+    let [v, pct] = unary(); let n = 1;
+    while(isOp('×') || isOp('÷')){ const o = t[i++].v; const [r] = unary(); v = o==='×' ? v*r : v/r; n++; }
+    return [v, pct && n===1];
+  }
+  function unary(){
+    if(isOp('−')){ i++; const [v,p] = unary(); return [-v,p]; }
+    if(isOp('+')){ i++; return unary(); }
+    return power();
+  }
+  function power(){
+    const [v,p] = postfix();
+    if(isOp('^')){ i++; const [e] = unary(); return [Math.pow(v,e), false]; }
+    return [v,p];
+  }
+  function postfix(){
+    let v = primary(), p = false;
+    while(t[i] && t[i].t==='pct'){ i++; v = v/100; p = true; }
+    return [v,p];
+  }
+  function primary(){
+    const k = t[i]; if(!k) throw 0;
+    if(k.t==='num'){ i++; const n = parseFloat(k.v); return isNaN(n) ? 0 : n; }
+    if(k.t==='ref'){ i++; const r = ref(k.id); if(r===null || r===undefined) return NaN; return r; }
+    if(k.t==='lp'){ i++; const v = expr(); if(t[i] && t[i].t==='rp') i++; return v; }
+    throw 0;
+  }
+  const v = expr();
+  if(i < t.length) throw 0;
+  return v;
+}
+function evaluator(){
+  const memo = new Map(), stack = new Set();
+  const get = id => {
+    if(memo.has(id)) return memo.get(id);
+    const c = card(id); if(!c || stack.has(id)) return NaN;
+    stack.add(id);
+    let v; try{ v = evalTokens(c.tokens, get); }catch(e){ v = NaN; }
+    stack.delete(id); memo.set(id, v); return v;
+  };
+  return get;
+}
+function dependsOn(a, b, seen = new Set()){
+  if(a === b) return true;
+  if(seen.has(a)) return false; seen.add(a);
+  const c = card(a); if(!c) return false;
+  return c.tokens.some(k => k.t==='ref' && dependsOn(k.id, b, seen));
+}
+
+/* ---------- formatting ---------- */
+function fmtTyped(v){
+  let s = ''; if(v.startsWith('-')){ s = '−'; v = v.slice(1); }
+  const [a, b] = v.split('.');
+  return s + (a ? a.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '0') + (b !== undefined ? '.' + b : '');
+}
+function fmt(n){
+  if(n === null || n === undefined) return '';
+  if(!isFinite(n)) return 'Error';
+  if(n === 0) return '0';
+  const a = Math.abs(n);
+  if(a >= 1e15 || a < 1e-9) return n.toPrecision(8).replace(/\.?0+e/, 'e').replace('-', '−');
+  return Number(n.toPrecision(12)).toLocaleString('en-US', {maximumFractionDigits:10}).replace('-', '−');
+}
+const plain = n => String(Number(n.toPrecision(12)));
+
+/* ---------- editing ---------- */
+function ensureOperand(c){ if(isValueEnd(lastTok(c))) c.tokens.push({t:'op', v:'×'}); }
+function openParens(c){ let n = 0; for(const k of c.tokens){ if(k.t==='lp') n++; else if(k.t==='rp') n--; } return n; }
+function typeDigit(k, key){
+  if(key === '.' && k.v.includes('.')) return;
+  if(k.v.replace(/[-.]/g,'').length >= 15) return;
+  if(k.v === '0' && key !== '.') k.v = key;
+  else if(k.v === '-0' && key !== '.') k.v = '-' + key;
+  else k.v += key;
+}
+function applyKey(c, key){
+  const L = lastTok(c);
+  if(/^[0-9.]$/.test(key)){
+    if(L && L.t==='num') typeDigit(L, key);
+    else { ensureOperand(c); c.tokens.push({t:'num', v: key==='.' ? '0.' : key}); }
+  } else if(OPS.includes(key)){
+    if(!L || L.t==='lp'){ if(key==='−') c.tokens.push({t:'op', v:'−'}); return; }
+    if(L.t==='op'){
+      if(key==='−' && L.v!=='−' && L.v!=='+'){ c.tokens.push({t:'op', v:'−'}); return; }
+      c.tokens.pop();
+      if(lastTok(c) && lastTok(c).t==='op') c.tokens.pop();
+      if(isValueEnd(lastTok(c))) c.tokens.push({t:'op', v:key});
+      else if(key==='−') c.tokens.push({t:'op', v:'−'});
+      return;
+    }
+    c.tokens.push({t:'op', v:key});
+  } else if(key==='('){ ensureOperand(c); c.tokens.push({t:'lp'}); }
+  else if(key===')'){ if(openParens(c) > 0 && isValueEnd(L)) c.tokens.push({t:'rp'}); }
+  else if(key==='%'){ if(isValueEnd(L) && L.t!=='pct') c.tokens.push({t:'pct'}); }
+  else if(key==='neg'){
+    if(L && L.t==='num') L.v = L.v.startsWith('-') ? L.v.slice(1) : '-' + L.v;
+    else if(isValueEnd(L)){ c.tokens.push({t:'op', v:'×'}, {t:'num', v:'-1'}); }
+    else c.tokens.push({t:'num', v:'-0'});
+  } else if(key==='back'){
+    if(!L) return;
+    if(L.t==='num' && L.v.length > 1 && L.v !== '-0'){ L.v = L.v.slice(0,-1); if(L.v==='-') L.v = '-0'; }
+    else c.tokens.pop();
+  } else if(key==='clear'){ c.tokens = []; }
+}
+
+function place(){
+  if(ui.insertAt){ const p = ui.insertAt; ui.insertAt = null; return p; }
+  let bottom = 0;
+  board.querySelectorAll('.card').forEach(n => bottom = Math.max(bottom, n.offsetTop + n.offsetHeight));
+  return { x:24, y: state.cards.length ? Math.ceil((bottom + 28) / 24) * 24 : 24 };
+}
+function newCard(){
+  const p = place();
+  const c = { id: state.nextId++, x:p.x, y:p.y, label:'', tokens:[] };
+  state.cards.push(c); ui.current = c.id;
+  return c;
+}
+function deleteCard(id){
+  const v = evaluator()(id);
+  const frozen = (v !== null && isFinite(v)) ? plain(v) : '0';
+  for(const c of state.cards) c.tokens = c.tokens.map(k => (k.t==='ref' && k.id===id) ? {t:'num', v:frozen} : k);
+  state.cards = state.cards.filter(c => c.id !== id);
+  if(ui.current === id) ui.current = null;
+  if(ui.last === id) ui.last = null;
+  if(ui.edit && ui.edit.id === id) ui.edit = null;
+}
+function commitCurrent(){
+  if(!ui.current) return;
+  const c = card(ui.current);
+  if(c && !c.tokens.length) deleteCard(c.id);
+  else if(c) ui.last = c.id;
+  ui.current = null; ui.edit = null;
+}
+function tapResult(id){
+  ui.edit = null;
+  if(ui.current === id) return;
+  if(ui.current){
+    const c = card(ui.current);
+    if(dependsOn(id, c.id)){ toast('That line already uses this one, so it can’t loop back.'); return; }
+    snap(); ensureOperand(c); c.tokens.push({t:'ref', id});
+  } else {
+    snap(); const c = newCard(); c.tokens.push({t:'ref', id});
+  }
+  render();
+}
+function startEdit(id, ti){
+  if(ui.current !== id) commitCurrent();
+  snap();
+  ui.current = id; ui.edit = { id, ti, fresh:true }; ui.insertAt = null;
+  render();
+}
+function selectCard(id){
+  if(ui.current === id && !ui.edit) return;
+  if(ui.current !== id) commitCurrent();
+  ui.current = id; ui.edit = null; ui.insertAt = null;
+  render();
+}
+
+function press(key){
+  if(ui.edit){
+    const c = card(ui.edit.id), k = c && c.tokens[ui.edit.ti];
+    if(!k || k.t !== 'num'){ ui.edit = null; }
+    else if(/^[0-9.]$/.test(key)){
+      if(ui.edit.fresh){ k.v = key==='.' ? '0.' : key; ui.edit.fresh = false; } else typeDigit(k, key);
+      render(); return;
+    }
+    else if(key==='back'){ k.v = k.v.length > 1 ? k.v.slice(0,-1) : '0'; if(k.v==='-') k.v = '0'; ui.edit.fresh = false; render(); return; }
+    else if(key==='neg'){ k.v = k.v.startsWith('-') ? k.v.slice(1) : '-' + k.v; render(); return; }
+    else if(key==='clear'){ k.v = '0'; ui.edit.fresh = false; render(); return; }
+    else if(key==='eq'){ commitCurrent(); render(); return; }
+    else { ui.edit = null; }   // an operator: carry on typing at the end of this line
+  }
+  if(key==='eq'){ commitCurrent(); ui.insertAt = null; render(); return; }
+  let c = ui.current && card(ui.current);
+  if(!c){
+    if(key==='back' || key==='clear' || key===')' || key==='%') return;
+    snap();
+    const cont = OPS.includes(key) && ui.last && card(ui.last);
+    c = newCard();
+    if(cont) c.tokens.push({t:'ref', id:ui.last});
+  } else snap();
+  applyKey(c, key);
+  render();
+}
+
+/* ---------- rendering ---------- */
+function el(tag, cls, text){ const n = document.createElement(tag); if(cls) n.className = cls; if(text !== undefined) n.textContent = text; return n; }
+const GRIP = '<svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></g></svg>';
+
+function render(){
+  const get = evaluator();
+  board.querySelectorAll('.card,.ghost,.empty').forEach(n => n.remove());
+
+  if(!state.cards.length && !ui.insertAt){
+    const e = el('div', 'empty');
+    e.innerHTML = '<b>Type a number to start a line.</b><br>Tap any result to carry it into a new line. Tap any number later to change it, and every line built on it updates. Tap empty paper to choose where the next line goes.';
+    board.appendChild(e);
+  }
+
+  for(const c of state.cards){
+    const isCur = ui.current === c.id;
+    const node = el('div', 'card' + (isCur ? ' current' : ''));
+    node.dataset.id = c.id;
+    node.style.left = c.x + 'px'; node.style.top = c.y + 'px';
+    if(ui.current && !isCur && !dependsOn(c.id, ui.current)) node.classList.add('pickable');
+
+    const grip = el('span', 'grip'); grip.innerHTML = GRIP; grip.title = 'Drag to move'; node.appendChild(grip);
+    const body = el('div', 'cbody'); node.appendChild(body);
+
+    if(isCur){
+      const inp = el('input', 'label-in'); inp.id = 'label-' + c.id; inp.placeholder = 'Add a label'; inp.value = c.label || ''; inp.maxLength = 60;
+      inp.addEventListener('focus', () => snap(), {once:true});
+      inp.addEventListener('input', () => { c.label = inp.value; save(); updateReadout(); });
+      body.appendChild(inp);
+    } else if(c.label){ body.appendChild(el('div', 'label', c.label)); }
+
+    const ex = el('div', 'expr'); body.appendChild(ex);
+    const single = c.tokens.length === 1 && c.tokens[0].t === 'num';
+    c.tokens.forEach((k, ti) => {
+      let n;
+      if(k.t==='num'){
+        n = el('button', 'tok-num', fmtTyped(k.v)); n.type = 'button'; n.dataset.ti = ti;
+        n.setAttribute('aria-label', 'Change ' + fmtTyped(k.v));
+        if(single){ n.id = 'res-' + c.id; n.classList.add('result-single'); }
+        if(ui.edit && ui.edit.id === c.id && ui.edit.ti === ti) n.classList.add('editing');
+      } else if(k.t==='ref'){
+        const v = get(k.id), src = card(k.id);
+        n = el('button', 'tok-ref' + (v !== null && !isFinite(v) ? ' err' : ''), fmt(v) || '…'); n.type = 'button';
+        n.dataset.ref = k.id; if(src && src.label) n.title = src.label;
+      } else if(k.t==='op'){ n = el('span', 'tok-op', k.v); }
+      else n = el('span', 'tok-op', k.t==='lp' ? '(' : k.t==='rp' ? ')' : '%');
+      ex.appendChild(n);
+    });
+    if(isCur && !ui.edit) ex.appendChild(el('span', 'caret'));
+    if(!single && c.tokens.length){
+      const v = get(c.id);
+      ex.appendChild(el('span', 'eq', '='));
+      const r = el('button', 'result' + (v !== null && !isFinite(v) ? ' err' : ''), v === null ? '…' : fmt(v));
+      r.type = 'button'; r.id = 'res-' + c.id; r.setAttribute('aria-label', 'Result ' + fmt(v) + ', tap to reuse');
+      ex.appendChild(r);
+    }
+    if(isCur){
+      const tools = el('div', 'tools');
+      const cp = el('button', '', 'Copy result'); cp.type = 'button'; cp.dataset.action = 'copy';
+      const dl = el('button', 'del', 'Delete line'); dl.type = 'button'; dl.dataset.action = 'delete';
+      tools.append(cp, dl); body.appendChild(tools);
+    }
+    board.appendChild(node);
+  }
+
+  if(ui.insertAt){
+    const g = el('div', 'ghost'); g.style.left = ui.insertAt.x + 'px'; g.style.top = ui.insertAt.y + 'px';
+    g.append(el('span', 'caret'), el('span', '', 'next line here'));
+    board.appendChild(g);
+  }
+
+  sizeBoard(); drawLinks(); save(); updateChrome(); updateReadout();
+  const cur = board.querySelector('.card.current');
+  if(cur) cur.scrollIntoView({block:'nearest', inline:'nearest'});
+}
+
+function sizeBoard(){
+  let w = 0, h = 0;
+  board.querySelectorAll('.card').forEach(n => { w = Math.max(w, n.offsetLeft + n.offsetWidth); h = Math.max(h, n.offsetTop + n.offsetHeight); });
+  board.style.width = Math.max(canvas.clientWidth, w + 200) + 'px';
+  board.style.height = Math.max(canvas.clientHeight, h + 240) + 'px';
+}
+
+function drawLinks(){
+  const b = board.getBoundingClientRect();
+  linksSvg.setAttribute('width', board.offsetWidth); linksSvg.setAttribute('height', board.offsetHeight);
+  let out = '';
+  board.querySelectorAll('.tok-ref').forEach(t => {
+    const s = document.getElementById('res-' + t.dataset.ref); if(!s) return;
+    const a = s.getBoundingClientRect(), z = t.getBoundingClientRect();
+    let ax, ay, zx, zy, d;
+    if(z.top >= a.bottom - 2 || z.bottom <= a.top + 2){
+      const down = z.top >= a.bottom - 2;
+      ax = a.left + a.width/2 - b.left; zx = z.left + z.width/2 - b.left;
+      ay = (down ? a.bottom : a.top) - b.top; zy = (down ? z.top : z.bottom) - b.top;
+      const dy = Math.max(24, Math.abs(zy - ay) / 2) * (down ? 1 : -1);
+      d = `M${ax},${ay} C${ax},${ay+dy} ${zx},${zy-dy} ${zx},${zy}`;
+    } else {
+      const right = z.left >= a.right;
+      ax = (right ? a.right : a.left) - b.left; zx = (right ? z.left : z.right) - b.left;
+      ay = a.top + a.height/2 - b.top; zy = z.top + z.height/2 - b.top;
+      const dx = Math.max(24, Math.abs(zx - ax) / 2) * (right ? 1 : -1);
+      d = `M${ax},${ay} C${ax+dx},${ay} ${zx-dx},${zy} ${zx},${zy}`;
+    }
+    const tc = t.closest('.card'), sc = s.closest('.card');
+    const hot = ui.current && (+tc.dataset.id === ui.current || +sc.dataset.id === ui.current);
+    out += `<path class="${hot ? 'hot' : ''}" d="${d}"/><circle cx="${ax}" cy="${ay}" r="3"/><circle cx="${zx}" cy="${zy}" r="3"/>`;
+  });
+  linksSvg.innerHTML = out;
+}
+
+function updateChrome(){
+  document.getElementById('undo').disabled = !undoStack.length;
+  document.getElementById('banner').hidden = !state.example;
+}
+function updateReadout(){
+  const what = document.getElementById('what'), big = document.getElementById('big');
+  const get = evaluator();
+  if(ui.edit){
+    const c = card(ui.edit.id), k = c && c.tokens[ui.edit.ti];
+    what.textContent = 'Changing a number · press = when done';
+    big.textContent = k ? fmtTyped(k.v) : '';
+  } else if(ui.current){
+    const c = card(ui.current);
+    what.textContent = (c && c.label) ? c.label : 'Tap any result on the paper to use it here';
+    const v = c ? get(c.id) : null;
+    big.textContent = v === null ? '0' : fmt(v);
+  } else {
+    what.textContent = state.cards.length ? 'Type to start a new line, or tap a result' : 'Type a number to begin';
+    big.textContent = ui.last && card(ui.last) ? fmt(get(ui.last)) : '';
+  }
+}
+
+/* ---------- toast ---------- */
+let toastTimer;
+function toast(msg, actionLabel, action){
+  const t = document.getElementById('toast');
+  t.innerHTML = ''; t.append(el('span', '', msg));
+  if(actionLabel){ const b = el('button', '', actionLabel); b.type = 'button'; b.onclick = () => { t.hidden = true; action(); }; t.append(b); }
+  t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 3500);
+}
+
+/* ---------- events ---------- */
+board.addEventListener('click', e => {
+  const t = e.target;
+  if(t.closest('input') || t.closest('.grip')) { if(t.closest('.grip')){ const id = +t.closest('.card').dataset.id; selectCard(id); } return; }
+  const act = t.closest('[data-action]');
+  if(act){
+    const id = +act.closest('.card').dataset.id;
+    if(act.dataset.action === 'delete'){ snap(); deleteCard(id); render(); toast('Line deleted. Lines that used it keep its last value.', 'Undo', doUndo); }
+    else if(act.dataset.action === 'copy'){
+      const v = evaluator()(id);
+      if(v === null || !isFinite(v)){ toast('Nothing to copy yet.'); return; }
+      const s = plain(v);
+      try{ navigator.clipboard.writeText(s).then(() => toast('Copied ' + fmt(v)), () => toast('Copying isn’t allowed here. The result is ' + s)); }
+      catch(err){ toast('Copying isn’t allowed here. The result is ' + s); }
+    }
+    return;
+  }
+  const cardEl = t.closest('.card');
+  if(!cardEl){
+    const r = board.getBoundingClientRect();
+    const x = Math.max(8, Math.round((e.clientX - r.left - 12) / 24) * 24), y = Math.max(8, Math.round((e.clientY - r.top - 20) / 24) * 24);
+    const had = ui.current;
+    commitCurrent();
+    ui.insertAt = had ? null : {x, y};
+    render(); return;
+  }
+  const id = +cardEl.dataset.id;
+  const res = t.closest('.result, .result-single');
+  if(res && (res.classList.contains('result') || (ui.current && ui.current !== id && !ui.edit))){ tapResult(id); return; }
+  const num = t.closest('.tok-num');
+  if(num){ startEdit(id, +num.dataset.ti); return; }
+  selectCard(id);
+});
+
+board.addEventListener('pointerdown', e => {
+  const g = e.target.closest('.grip'); if(!g) return;
+  e.preventDefault();
+  const node = g.closest('.card'), c = card(+node.dataset.id);
+  const sx = e.clientX, sy = e.clientY, ox = c.x, oy = c.y; let moved = false;
+  try{ g.setPointerCapture(e.pointerId); }catch(err){}
+  const mv = ev => {
+    const dx = ev.clientX - sx, dy = ev.clientY - sy;
+    if(!moved && Math.hypot(dx, dy) < 3) return;
+    if(!moved){ snap(); moved = true; }
+    c.x = Math.max(4, ox + dx); c.y = Math.max(4, oy + dy);
+    node.style.left = c.x + 'px'; node.style.top = c.y + 'px';
+    drawLinks();
+  };
+  const up = () => {
+    g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+    if(moved){ c.x = Math.round(c.x / 4) * 4; c.y = Math.round(c.y / 4) * 4; render(); }
+  };
+  g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+});
+
+document.getElementById('keys').addEventListener('click', e => {
+  const k = e.target.closest('[data-key]'); if(k) press(k.dataset.key);
+});
+function flashKey(key){
+  const b = document.querySelector(`.key[data-key="${CSS.escape(key)}"]`); if(!b) return;
+  b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 90);
+}
+window.addEventListener('keydown', e => {
+  if(e.target.closest && e.target.closest('input,textarea')){ if(e.key === 'Enter' || e.key === 'Escape') e.target.blur(); return; }
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); doUndo(); return; }
+  if(e.ctrlKey || e.metaKey || e.altKey) return;
+  const m = {'+':'+','-':'−','*':'×','x':'×','/':'÷','^':'^','%':'%','(':'(',')':')','.':'.',',':'.','Enter':'eq','=':'eq','Backspace':'back','Escape':'esc','Delete':'clear'};
+  const k = /^[0-9]$/.test(e.key) ? e.key : m[e.key];
+  if(!k) return;
+  e.preventDefault();
+  if(k === 'esc'){ commitCurrent(); ui.insertAt = null; render(); return; }
+  press(k); flashKey(k);
+});
+
+document.getElementById('undo').addEventListener('click', doUndo);
+const clearBtn = document.getElementById('clearAll'); let clearTimer;
+clearBtn.addEventListener('click', () => {
+  if(!clearBtn.classList.contains('confirm')){
+    clearBtn.classList.add('confirm'); clearBtn.textContent = 'Tap again to clear';
+    clearTimer = setTimeout(() => { clearBtn.classList.remove('confirm'); clearBtn.textContent = 'Clear sheet'; }, 3000);
+    return;
+  }
+  clearTimeout(clearTimer); clearBtn.classList.remove('confirm'); clearBtn.textContent = 'Clear sheet';
+  snap(); state = { example:false, nextId:1, cards:[] }; ui.current = ui.edit = ui.insertAt = ui.last = null;
+  render(); toast('Sheet cleared.', 'Undo', doUndo);
+});
+document.getElementById('startBlank').addEventListener('click', () => {
+  snap(); state = { example:false, nextId:1, cards:[] }; ui.current = ui.edit = ui.insertAt = ui.last = null; render();
+});
+document.getElementById('keepExample').addEventListener('click', () => { state.example = false; render(); });
+
+window.addEventListener('resize', () => { sizeBoard(); drawLinks(); });
+render();
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { sizeBoard(); drawLinks(); });
+})();
+</script>
