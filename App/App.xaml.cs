@@ -13,7 +13,10 @@ public partial class App : Application
     {
         base.OnStartup(e);
         Theme.Apply(Resources, WindowsTheme.AppsUseDarkMode());
-        SheetStore.MigrateLegacy();   // bring over the sheet saved before the rename from Threadline
+        PrepareSaveFolder();
         new CalculatorWindow().Show();
     }
+
+    /// <summary>Runs before the first window opens: brings over the sheet saved before the rename from Threadline.</summary>
+    internal static bool PrepareSaveFolder() => SheetStore.MigrateLegacy();
 }

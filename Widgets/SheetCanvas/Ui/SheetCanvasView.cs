@@ -357,10 +357,27 @@ public sealed class SheetCanvasView : UserControl
             if (!grip.IsMouseCaptured) return;
             grip.ReleaseMouseCapture();
             e.Handled = true;
-            if (moved) Do(() => CanvasActions.Drop(session, c.Id, ox, oy, dropId), offerUndo: dropId != null);
+            if (moved) FinishDrag(c.Id, ox, oy, dropId);
             else Do(() => { SelectLine.Select(session, c.Id); return null; });
         };
         return grip;
+    }
+
+    /// <summary>Letting go of a dragged line: into another line's formula when over one, otherwise where it was dropped.</summary>
+    void FinishDrag(int id, double origX, double origY, int? target) =>
+        Do(() => CanvasActions.Drop(session, id, origX, origY, target), offerUndo: target != null);
+
+    /// <summary>
+    /// The whole drag-and-drop of line <paramref name="id"/> onto line <paramref name="target"/>, as the mouse does it.
+    /// Tests use this: they can't move the real mouse.
+    /// </summary>
+    internal void DragOnto(int id, int target)
+    {
+        if (Sheet.Find(id) is not Line l || Sheet.Find(target) is not Line t) return;
+        double ox = l.X, oy = l.Y;
+        MoveLine.Start(session);
+        MoveLine.To(session, id, t.X + 10, t.Y + 10);
+        FinishDrag(id, ox, oy, MoveIntoFormula.CanDrop(session, id, target) ? target : null);
     }
 
     /// <summary>The line drawn under board point <paramref name="p"/>, ignoring line <paramref name="except"/>.</summary>

@@ -1,5 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    All tests for Live Sums, organised by folder:
+      Unit/         pure logic, no windows, no disk          (namespace LiveSums.Tests.Unit)
+      Integration/  real parts together: WPF, the window, disk (namespace LiveSums.Tests.Integration)
+      Behavioral/   user scenarios through CalculatorDriver    (namespace LiveSums.Tests.Behavioral)
+      Support/      shared builders and the WPF test thread    (namespace LiveSums.Tests.Support)
+    To run one kind, filter on its namespace (the commands are in CLAUDE.md).
+  -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
