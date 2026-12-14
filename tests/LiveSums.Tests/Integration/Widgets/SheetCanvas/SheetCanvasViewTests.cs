@@ -47,7 +47,7 @@ public class SheetCanvasViewTests
             var card = w.Paper.CardEls[1];
             Ui.Find<TextBox>(card).Single().Text = "Scrolls";
             Assert.Equal("Scrolls", w.Session.Sheet.Find(1)!.Label);
-            Assert.Equal("Scrolls", SheetStore.Load()!.Find(1)!.Label);   // saved straight away
+            Assert.Equal("Scrolls", SheetStore.Load().Sheet!.Find(1)!.Label);   // saved straight away
             Assert.NotNull(Ui.ButtonIn(card, "Copy result"));
             Assert.NotNull(Ui.ButtonIn(card, "Delete line"));
         }, Blank(L(1, N("420000"))));

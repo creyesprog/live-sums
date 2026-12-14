@@ -98,6 +98,10 @@ There is no save button: the sheet is saved after every change and is there when
 
 Copy that file to back it up. If you used the app when it was called Threadline, your old sheet is brought over the first time you open Live Sums.
 
+If the sheet is ever damaged and can't be opened, Live Sums keeps a copy beside it, named `sheet.damaged-` followed by the date and time, and tells you where it is. You then start from the example.
+
+If the sheet can't be opened because another program is using it, Live Sums leaves it alone and warns you that nothing you do will be saved. Close Live Sums and open it again.
+
 ## Good to know
 
 - There is one sheet; you can't keep several.
@@ -105,7 +109,6 @@ Copy that file to back it up. If you used the app when it was called Threadline,
 - A comma is typed as a decimal point, not as a thousands separator.
 - Dividing by zero shows **Error**, and so does every line that uses that result.
 - Live Sums follows the Windows light or dark setting it finds when it opens. Reopen it after changing the setting.
-- If the saved sheet is damaged and can't be read, the example opens and is saved over it. Keep a backup of a sheet you care about.
 
 ## For developers
 

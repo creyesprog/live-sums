@@ -16,6 +16,8 @@ dotnet publish C:\3-Apps\live-sums\LiveSums.csproj -c Release -r win-x64 --self-
 - `nuget.config` uses only nuget.org, and covers the test project too. The machine-wide config has private Azure DevOps feeds that need a login.
 - Set `LIVESUMS_DATA_DIR` to run the app against a throwaway save folder. The real sheet is `%AppData%\LiveSums\sheet.json`. Never delete or overwrite it while testing.
 - On launch, `SheetStore.MigrateLegacy()` copies `%AppData%\Threadline\sheet.json` (the save file from before the rename) into the new folder once. It never overwrites an existing Live Sums sheet and never deletes the old file. It's off when `LIVESUMS_DATA_DIR` is set.
+- **Never save over a sheet that couldn't be opened.** `SheetStore.Load()` returns a `LoadResult`: it retries a file in use for about a second, and copies a damaged one to `sheet.damaged-<time>.json`. When `CanSave` is false (still in use, or damaged with no copy made), the window saves nothing for that run. `SheetNotice` holds the messages.
+- `SheetStore.Save()` writes `sheet.json.tmp` and swaps it in, so a save cut short leaves the old sheet whole. Don't write to `sheet.json` directly.
 - `web/` holds the original browser prototype. It isn't part of the app and still uses the old name.
 - Don't drive the real app with synthetic mouse or keyboard input (SendKeys, mouse_event). If the window isn't in front, the input goes to whatever window is. Use the off-screen window tests in `tests/` instead.
 - Edit source files with UTF-8-safe tools. The code uses `×`, `÷`, `−` and `·`, and Windows PowerShell 5.1's `Get-Content`/`Set-Content` corrupt them.
@@ -27,7 +29,7 @@ dotnet publish C:\3-Apps\live-sums\LiveSums.csproj -c Release -r win-x64 --self-
 - **Update it when these change:** what the app does, keys and shortcuts, button or on-screen names, how results and percentages work, where the sheet is saved, known limits, requirements, or the build, publish and test commands.
 - **Leave it alone** for refactors, test-only changes and anything else a user wouldn't notice.
 - **Write it for users.** Say what they can do and what happens, in plain words. Class names, architecture and testing rules belong in this file.
-- **Check it against the code.** Keys are in `Widgets/Keypad/Model/KeyMap.cs`, and on-screen text is in `CalculatorWindow.xaml` and `SheetCanvasView.cs`. Remove what is no longer true as well as adding what is new.
+- **Check it against the code.** Keys are in `Widgets/Keypad/Model/KeyMap.cs`, and on-screen text is in `CalculatorWindow.xaml`, `SheetCanvasView.cs` and `SheetNotice.cs`. Remove what is no longer true as well as adding what is new.
 
 ## Folder conventions
 

@@ -88,6 +88,7 @@ public sealed class CalculatorDriver
     public CalculatorDriver ClickKeepIt() { Ui.Click(w.KeepExampleBtn); return this; }
     public CalculatorDriver ClickStartBlank() { Ui.Click(w.StartBlankBtn); return this; }
     public CalculatorDriver ClickUndoInMessage() { Ui.Click(w.Toast.Action); return this; }
+    public CalculatorDriver DismissNotice() { Ui.Click(w.NoticeOkBtn); return this; }
 
     // ---------------------------------------------------------------- Then
     /// <summary>The result shown for a line, e.g. "570,000".</summary>
@@ -110,6 +111,9 @@ public sealed class CalculatorDriver
     public string Message => w.Toast.Visibility == Visibility.Visible ? w.Toast.Text.Text : "";
     public bool MessageOffersUndo => w.Toast.Visibility == Visibility.Visible && w.Toast.Action.Visibility == Visibility.Visible;
     public bool ExampleNoticeShown => w.Banner.Visibility == Visibility.Visible;
+    /// <summary>The notice shown when the saved sheet could not be opened, or "".</summary>
+    public string SheetNotice => w.Notice.Visibility == Visibility.Visible ? w.NoticeText.Text : "";
+    public bool NoticeCanBeDismissed => w.NoticeOkBtn.Visibility == Visibility.Visible;
     public string ClearButtonText => (string)w.ClearBtn.Content;
     public bool UndoAvailable => w.UndoBtn.IsEnabled;
 

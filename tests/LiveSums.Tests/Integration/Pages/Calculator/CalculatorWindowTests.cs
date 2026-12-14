@@ -38,7 +38,7 @@ public class CalculatorWindowTests
         public void Every_change_is_saved_to_disk() => Ui.Thread.Run(w =>
         {
             foreach (var k in new[] { "4", "2", "eq" }) Ui.Click(w.Keypad.Button(k));
-            Assert.Equal("42", SheetStore.Load()!.Lines.Single().Text());
+            Assert.Equal("42", SheetStore.Load().Sheet!.Lines.Single().Text());
         }, Blank());
 
         [Fact]

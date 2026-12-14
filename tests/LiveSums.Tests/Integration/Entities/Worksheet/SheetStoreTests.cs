@@ -30,7 +30,7 @@ public class SheetStoreTests
         {
             SaveOld(oldDir, MakeSheet(L(1, "Arc Staff", N("150000"), O("+"), R(2)), L(2, "Scrolls", N("420000"))));
             Assert.True(SheetStore.MigrateLegacy());
-            var loaded = SheetStore.Load()!;
+            var loaded = SheetStore.Load().Sheet!;
             Assert.Equal("Arc Staff", loaded.Lines[0].Label);
             Assert.Equal("150000 + [2]", loaded.Lines[0].Text());
         });
@@ -50,7 +50,7 @@ public class SheetStoreTests
             sheet.Lines[1].Tokens[0].Note = "note";
             SheetStore.Save(sheet);
 
-            var back = SheetStore.Load()!;
+            var back = SheetStore.Load().Sheet!;
             Assert.Equal("Arc Staff", back.Lines[0].Label);
             Assert.Equal("150000 + [2]", back.Lines[0].Text());
             Assert.Equal("note", back.Lines[1].Tokens[0].Note);
@@ -63,6 +63,86 @@ public class SheetStoreTests
             Assert.StartsWith(Path.GetTempPath(), SheetStore.DataDir);
             Assert.DoesNotContain(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), SheetStore.FilePath);
         }
+
+        [Theory]
+        [InlineData("{ not json")]
+        [InlineData("")]
+        [InlineData("{\"Lines\":null}")]
+        [InlineData("{\"Lines\":[null]}")]
+        [InlineData("{\"Lines\":[{\"Id\":1,\"Tokens\":null}]}")]
+        [InlineData("{\"Lines\":[{\"Id\":1,\"Tokens\":[null]}]}")]
+        [InlineData("{\"Lines\":[{\"Id\":1,\"Tokens\":[{\"Kind\":0,\"V\":null}]}]}")]
+        public void A_damaged_sheet_is_copied_exactly(string damaged) => WithFolders((newDir, _) =>
+        {
+            Directory.CreateDirectory(newDir);
+            File.WriteAllText(SheetStore.FilePath, damaged);
+            var result = SheetStore.Load();
+            Assert.Equal(LoadProblem.Damaged, result.Problem);
+            Assert.True(result.CanSave);
+            Assert.Equal(damaged, File.ReadAllText(result.CopyPath!));
+        });
+
+        [Fact]
+        public void Each_damaged_sheet_gets_its_own_copy() => WithFolders((newDir, _) =>
+        {
+            Directory.CreateDirectory(newDir);
+            foreach (var text in new[] { "{ one", "{ two", "{ three" })
+            {
+                File.WriteAllText(SheetStore.FilePath, text);
+                SheetStore.Load();
+            }
+            var copies = Directory.GetFiles(newDir, "sheet.damaged-*.json").Select(File.ReadAllText);
+            Assert.Equal(new[] { "{ one", "{ three", "{ two" }, copies.Order(StringComparer.Ordinal));
+        });
+
+        [Fact]
+        public void A_sheet_in_use_for_a_moment_still_opens() => WithFolders((_, _) =>
+        {
+            SheetStore.Save(MakeSheet(L(1, "Mine", N("5"))));
+            var inUse = new FileStream(SheetStore.FilePath, FileMode.Open, FileAccess.Read, FileShare.None);
+            var keep = SheetStore.WaitToRetry;
+            try
+            {
+                SheetStore.WaitToRetry = _ => inUse.Dispose();
+                var result = SheetStore.Load();
+                Assert.Equal(LoadProblem.None, result.Problem);
+                Assert.Equal("Mine", result.Sheet!.Lines[0].Label);
+            }
+            finally { SheetStore.WaitToRetry = keep; inUse.Dispose(); }
+        });
+
+        [Fact]
+        public void Saving_replaces_the_file_instead_of_writing_into_it() => WithFolders((_, _) =>
+        {
+            SheetStore.Save(MakeSheet(L(1, "Before", N("1"))));
+            // A reader that already has the old file open keeps seeing all of it.
+            using var old = new FileStream(SheetStore.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            SheetStore.Save(MakeSheet(L(1, "After", N("2"))));
+            Assert.Contains("Before", new StreamReader(old).ReadToEnd());
+            Assert.Equal("After", SheetStore.Load().Sheet!.Lines[0].Label);
+        });
+
+        [Fact]
+        public void A_sheet_in_use_for_a_moment_is_still_saved() => WithFolders((_, _) =>
+        {
+            SheetStore.Save(MakeSheet(L(1, "Before", N("1"))));
+            var inUse = new FileStream(SheetStore.FilePath, FileMode.Open, FileAccess.Read, FileShare.None);
+            var keep = SheetStore.WaitToRetry;
+            try
+            {
+                SheetStore.WaitToRetry = _ => inUse.Dispose();
+                SheetStore.Save(MakeSheet(L(1, "After", N("2"))));
+            }
+            finally { SheetStore.WaitToRetry = keep; inUse.Dispose(); }
+            Assert.Equal("After", SheetStore.Load().Sheet!.Lines[0].Label);
+        });
+
+        [Fact]
+        public void Saving_leaves_only_the_sheet_behind() => WithFolders((newDir, _) =>
+        {
+            SheetStore.Save(MakeSheet(L(1, N("1"))));
+            Assert.Equal(new[] { SheetStore.FilePath }, Directory.GetFiles(newDir));
+        });
     }
 
     public class Negative
@@ -73,7 +153,7 @@ public class SheetStoreTests
             SaveOld(oldDir, MakeSheet(L(1, "Old", N("1"))));
             SheetStore.Save(MakeSheet(L(1, "Current", N("2"))));
             Assert.False(SheetStore.MigrateLegacy());
-            Assert.Equal("Current", SheetStore.Load()!.Lines[0].Label);
+            Assert.Equal("Current", SheetStore.Load().Sheet!.Lines[0].Label);
         });
 
         [Fact]
@@ -107,7 +187,7 @@ public class SheetStoreTests
         public void Missing_file_loads_nothing()
         {
             File.Delete(SheetStore.FilePath);
-            Assert.Null(SheetStore.Load());
+            Assert.Null(SheetStore.Load().Sheet);
         }
 
         [Fact]
@@ -115,7 +195,7 @@ public class SheetStoreTests
         {
             Directory.CreateDirectory(SheetStore.DataDir);
             File.WriteAllText(SheetStore.FilePath, "{ not json");
-            Assert.Null(SheetStore.Load());
+            Assert.Null(SheetStore.Load().Sheet);
         }
 
         [Fact] public void Internal_flags_are_not_saved() => Assert.DoesNotContain("IsValueEnd", SheetStore.Serialize(MakeSheet(L(1, N("1")))));
@@ -134,5 +214,38 @@ public class SheetStoreTests
             }
             finally { SheetStore.DataDir = keep; }
         }
+
+        [Fact]
+        public void A_sheet_that_stays_in_use_must_not_be_saved_over() => WithFolders((newDir, _) =>
+        {
+            SheetStore.Save(MakeSheet(L(1, N("5"))));
+            using var inUse = new FileStream(SheetStore.FilePath, FileMode.Open, FileAccess.Read, FileShare.None);
+            var result = SheetStore.Load();
+            Assert.Equal(LoadProblem.Unreadable, result.Problem);
+            Assert.False(result.CanSave);
+            Assert.Empty(Directory.GetFiles(newDir, "sheet.damaged-*"));
+        });
+
+        [Fact]
+        public void A_damaged_sheet_with_no_copy_must_not_be_saved_over() =>
+            Assert.False(new LoadResult(null, LoadProblem.DamagedNotCopied).CanSave);
+
+        [Fact]
+        public void A_good_or_missing_sheet_makes_no_copy() => WithFolders((newDir, _) =>
+        {
+            Assert.Equal(new LoadResult(null), SheetStore.Load());
+            SheetStore.Save(MakeSheet(L(1, N("5"))));
+            Assert.Equal(LoadProblem.None, SheetStore.Load().Problem);
+            Assert.Empty(Directory.GetFiles(newDir, "sheet.damaged-*"));
+        });
+
+        [Fact]
+        public void A_save_that_cannot_finish_leaves_the_old_sheet_whole() => WithFolders((_, _) =>
+        {
+            SheetStore.Save(MakeSheet(L(1, "Before", N("1"))));
+            using (new FileStream(SheetStore.FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+                SheetStore.Save(MakeSheet(L(1, "After", N("2"))));
+            Assert.Equal("Before", SheetStore.Load().Sheet!.Lines[0].Label);
+        });
     }
 }

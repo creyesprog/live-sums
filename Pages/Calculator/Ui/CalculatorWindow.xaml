@@ -38,17 +38,27 @@
             </DockPanel>
         </Border>
 
-        <Border x:Name="Banner" Grid.Row="1" Background="{DynamicResource ThreadSoft}" Padding="16,8">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="StartBlankBtn" Content="Start blank" Style="{StaticResource Chrome}" Margin="0,0,8,0" Click="StartBlank_Click"/>
-                    <Button x:Name="KeepExampleBtn" Content="Keep it" Style="{StaticResource Chrome}" Click="KeepExample_Click"/>
-                </StackPanel>
-                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap">
-                    <Run FontWeight="SemiBold">Example sheet:</Run> a salary breakdown. Click <Run FontWeight="SemiBold">48</Run>, type a new hourly rate, and watch every line below it update.
-                </TextBlock>
-            </DockPanel>
-        </Border>
+        <StackPanel Grid.Row="1">
+            <!-- Shown when the saved sheet couldn't be opened. -->
+            <Border x:Name="Notice" Visibility="Collapsed" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Danger}" BorderThickness="0,0,0,2" Padding="16,8">
+                <DockPanel>
+                    <Button x:Name="NoticeOkBtn" DockPanel.Dock="Right" Content="OK" Style="{StaticResource Chrome}" Margin="12,0,0,0" VerticalAlignment="Center" Click="NoticeOk_Click"/>
+                    <TextBlock x:Name="NoticeText" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </DockPanel>
+            </Border>
+
+            <Border x:Name="Banner" Background="{DynamicResource ThreadSoft}" Padding="16,8">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="StartBlankBtn" Content="Start blank" Style="{StaticResource Chrome}" Margin="0,0,8,0" Click="StartBlank_Click"/>
+                        <Button x:Name="KeepExampleBtn" Content="Keep it" Style="{StaticResource Chrome}" Click="KeepExample_Click"/>
+                    </StackPanel>
+                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap">
+                        <Run FontWeight="SemiBold">Example sheet:</Run> a salary breakdown. Click <Run FontWeight="SemiBold">48</Run>, type a new hourly rate, and watch every line below it update.
+                    </TextBlock>
+                </DockPanel>
+            </Border>
+        </StackPanel>
 
         <Grid x:Name="PaperHost" Grid.Row="2" ClipToBounds="True"/>
 

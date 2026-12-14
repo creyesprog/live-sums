@@ -19,6 +19,7 @@ public static class TestFolders
     {
         SheetStore.DataDir = DataDir;
         SheetStore.LegacyDataDir = null;
+        SheetStore.WaitToRetry = _ => { };   // tests never really wait
     }
 }
 

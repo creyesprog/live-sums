@@ -28,7 +28,7 @@ public class StartupTests
         {
             File.WriteAllText(Path.Combine(oldDir, "sheet.json"), SheetStore.Serialize(Blank(ArcStaffLines())));
             Assert.True(App.PrepareSaveFolder());
-            Assert.Equal("Arc Staff", SheetStore.Load()!.Lines[0].Label);
+            Assert.Equal("Arc Staff", SheetStore.Load().Sheet!.Lines[0].Label);
         });
     }
 
@@ -47,7 +47,7 @@ public class StartupTests
             File.WriteAllText(Path.Combine(oldDir, "sheet.json"), SheetStore.Serialize(Blank(L(1, "Old", N("1")))));
             SheetStore.Save(Blank(L(1, "Current", N("2"))));
             Assert.False(App.PrepareSaveFolder());
-            Assert.Equal("Current", SheetStore.Load()!.Lines[0].Label);
+            Assert.Equal("Current", SheetStore.Load().Sheet!.Lines[0].Label);
         });
     }
 }

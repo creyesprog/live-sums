@@ -29,9 +29,19 @@ public partial class CalculatorWindow : Window
     internal readonly ToastView Toast = new();
 
     readonly DispatcherTimer clearTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    readonly bool canSave = true;
     bool clearArmed;
 
-    public CalculatorWindow() : this(new SheetSession(SheetStore.Load() ?? Sheet.CreateExample())) { }
+    public CalculatorWindow() : this(SheetStore.Load()) { }
+
+    CalculatorWindow(LoadResult saved) : this(new SheetSession(saved.Sheet ?? Sheet.CreateExample()))
+    {
+        canSave = saved.CanSave;
+        if (SheetNotice.For(saved) is not string text) return;
+        NoticeText.Text = text;
+        NoticeOkBtn.Visibility = canSave ? Visibility.Visible : Visibility.Collapsed;   // "not saved" stays up
+        Notice.Visibility = Visibility.Visible;
+    }
 
     public CalculatorWindow(SheetSession session)
     {
@@ -44,7 +54,7 @@ public partial class CalculatorWindow : Window
         ReadoutHost.Content = Readout;
 
         Paper.Changed += Refresh;
-        Paper.Edited += () => { SheetStore.Save(Session.Sheet); UndoBtn.IsEnabled = Session.CanUndo; Readout.Update(Session); };
+        Paper.Edited += () => { Save(); UndoBtn.IsEnabled = Session.CanUndo; Readout.Update(Session); };
         Paper.Message += (msg, offerUndo) => ShowMessage(msg, offerUndo);
         Keypad.KeyPressed += Press;
 
@@ -62,9 +72,12 @@ public partial class CalculatorWindow : Window
         Readout.Update(Session);
         UndoBtn.IsEnabled = Session.CanUndo;
         Banner.Visibility = Session.Sheet.Example ? Visibility.Visible : Visibility.Collapsed;
-        SheetStore.Save(Session.Sheet);
+        Save();
         if (IsActive && Keyboard.FocusedElement is not TextBox { IsVisible: true }) Focus();
     }
+
+    /// <summary>Saves, unless that would destroy a sheet that couldn't be opened.</summary>
+    void Save() { if (canSave) SheetStore.Save(Session.Sheet); }
 
     internal void Press(string key) { KeyRouter.Press(Session, key); Refresh(); }
 
@@ -124,6 +137,7 @@ public partial class CalculatorWindow : Window
         ClearBtn.ClearValue(ForegroundProperty); ClearBtn.ClearValue(BorderBrushProperty);
     }
 
+    void NoticeOk_Click(object sender, RoutedEventArgs e) => Notice.Visibility = Visibility.Collapsed;
     void StartBlank_Click(object sender, RoutedEventArgs e) { if (ClearSheet.Clear(Session)) Refresh(); }
     void KeepExample_Click(object sender, RoutedEventArgs e) { if (DismissExample.Keep(Session)) Refresh(); }
 }

@@ -72,6 +72,28 @@ public class FirstLaunchBehavior
                     Assert.Equal("42", app.ResultOfLine(1));
                 });
             });
+
+        [Fact]
+        public void Given_a_damaged_save_file_When_I_open_the_app_Then_it_keeps_a_copy_and_tells_me_where() =>
+            WithFreshFolders(_ =>
+            {
+                Directory.CreateDirectory(SheetStore.DataDir);
+                File.WriteAllText(SheetStore.FilePath, "{ damaged");
+                CalculatorDriver.Launch(app =>
+                {
+                    var copy = Directory.GetFiles(SheetStore.DataDir, "sheet.damaged-*.json").Single();
+                    Assert.Equal("{ damaged", File.ReadAllText(copy));
+                    Assert.Contains(copy, app.SheetNotice);
+                    app.DismissNotice();
+                    Assert.Equal("", app.SheetNotice);
+                    app.ClickStartBlank().Type("42=");
+                });
+                CalculatorDriver.Launch(app =>
+                {
+                    Assert.Equal("42", app.ResultOfLine(1));
+                    Assert.Equal("", app.SheetNotice);
+                });
+            });
     }
 
     public class Negative
@@ -97,5 +119,30 @@ public class FirstLaunchBehavior
                 File.WriteAllText(SheetStore.FilePath, "{ damaged");
                 CalculatorDriver.Launch(app => Assert.True(app.ExampleNoticeShown));
             });
+
+        [Fact]
+        public void Given_a_sheet_another_program_is_using_When_I_open_the_app_and_type_Then_my_sheet_is_left_alone() =>
+            WithFreshFolders(_ =>
+            {
+                SheetStore.Save(Blank(L(1, "Mine", N("5"))));
+                var inUse = new FileStream(SheetStore.FilePath, FileMode.Open, FileAccess.Read, FileShare.None);
+                try
+                {
+                    // Free again right after the app gave up on it, as when a backup finishes.
+                    CalculatorDriver.Launch(app =>
+                    {
+                        inUse.Dispose();
+                        app.Type("42=");
+                        Assert.Contains("nothing you do now will be saved", app.SheetNotice);
+                        Assert.False(app.NoticeCanBeDismissed);
+                    });
+                }
+                finally { inUse.Dispose(); }
+                CalculatorDriver.Launch(app => Assert.Equal(new[] { "Mine" }, app.Labels));
+            });
+
+        [Fact]
+        public void Given_a_good_sheet_When_I_open_the_app_Then_no_warning_shows() =>
+            CalculatorDriver.Run(app => Assert.Equal("", app.SheetNotice), Blank(ArcStaffLines()));
     }
 }
