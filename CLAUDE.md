@@ -20,6 +20,15 @@ dotnet publish C:\3-Apps\live-sums\LiveSums.csproj -c Release -r win-x64 --self-
 - Don't drive the real app with synthetic mouse or keyboard input (SendKeys, mouse_event). If the window isn't in front, the input goes to whatever window is. Use the off-screen window tests in `tests/` instead.
 - Edit source files with UTF-8-safe tools. The code uses `×`, `÷`, `−` and `·`, and Windows PowerShell 5.1's `Get-Content`/`Set-Content` corrupt them.
 
+## Keep the README up to date
+
+`README.md` is the user guide; this file is for developers. When a change affects anything the README describes, update the README in the same commit.
+
+- **Update it when these change:** what the app does, keys and shortcuts, button or on-screen names, how results and percentages work, where the sheet is saved, known limits, requirements, or the build, publish and test commands.
+- **Leave it alone** for refactors, test-only changes and anything else a user wouldn't notice.
+- **Write it for users.** Say what they can do and what happens, in plain words. Class names, architecture and testing rules belong in this file.
+- **Check it against the code.** Keys are in `Widgets/Keypad/Model/KeyMap.cs`, and on-screen text is in `CalculatorWindow.xaml` and `SheetCanvasView.cs`. Remove what is no longer true as well as adding what is new.
+
 ## Folder conventions
 
 ```
@@ -34,7 +43,7 @@ live-sums/
       Unit/ Integration/ Behavioral/ Support/
   web/                       browser prototype, not part of the build
   publish/ bin/ obj/         build output, git-ignored
-  CLAUDE.md  nuget.config  .gitignore  .gitattributes
+  README.md  CLAUDE.md  nuget.config  .gitignore  .gitattributes
 ```
 
 - **One folder per project, named after the project.** The `.csproj` sits inside its folder with the same name, for example `tests/LiveSums.Tests/LiveSums.Tests.csproj`. This is the usual .NET layout, and it leaves room for more projects.
